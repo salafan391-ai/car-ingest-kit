@@ -23,7 +23,11 @@ if ($r2_url === '') {
 echo json_encode(['ok' => true, 'status' => 'started', 'r2_url' => $r2_url]);
 if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); }
 
-$cars = json_decode(file_get_contents($r2_url), true) ?: [];
+// The feed is private — send the API key. (Harmless on public URLs.)
+$gateway_key = getenv('R2_GATEWAY_KEY') ?: '';
+$ctx = stream_context_create(['http' => ['header' =>
+    $gateway_key !== '' ? "X-API-Key: $gateway_key\r\n" : '']]);
+$cars = json_decode(file_get_contents($r2_url, false, $ctx), true) ?: [];
 foreach ($cars as $car) {
     upsert_car($car);
 }

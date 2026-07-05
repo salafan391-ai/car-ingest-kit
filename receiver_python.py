@@ -12,6 +12,7 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 TOKEN = os.environ.get("INGEST_TOKEN", "")
+GATEWAY_KEY = os.environ.get("R2_GATEWAY_KEY", "")   # your feed API key (JSON only)
 
 
 @app.post("/ingest/r2/")
@@ -27,7 +28,9 @@ def ingest():
 
 def _import(r2_url):
     try:
-        cars = requests.get(r2_url, timeout=60).json()
+        # The feed is private — send the API key. (Harmless on public URLs.)
+        headers = {"X-API-Key": GATEWAY_KEY} if GATEWAY_KEY else {}
+        cars = requests.get(r2_url, timeout=60, headers=headers).json()
         for car in cars:
             upsert_car(car)
         print(f"[ingest] upserted {len(cars)} cars from {r2_url}", flush=True)

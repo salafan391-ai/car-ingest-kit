@@ -7,29 +7,35 @@ standalone — swap `upsert_car` for your real DB.
     pip install requests
     # cron:  */15 * * * *  python /path/poller.py
 
-Because the data is a PUBLIC R2 URL, any host that can make an HTTP request on
-a timer can consume it — no inbound endpoint, no auth.
+The JSON feed is private: every fetch carries your API key (X-API-Key). Any host
+that can make an HTTP request on a timer can consume it — no inbound endpoint.
+Set R2_GATEWAY_KEY in the environment.
 """
+import os
 import json
 import sqlite3
 import requests
 
-# Option 1: a stable "latest" pointer the sender publishes (ask if not live yet)
-LATEST_URL = "https://pub-08cf22ed84b040d8baafb1e3cad62dc7.r2.dev/lotte/latest.json"
-# Option 2: hardcode a known file URL and update it per run, or list the prefix.
+# Stable "latest" pointer the sender publishes through the gateway, per module.
+LATEST_URL = "https://car-data-gateway.ama89999.workers.dev/lotte/latest.json"
+DEST = "pdf"                                  # which entry of latest.json["files"] to pull
+GATEWAY_KEY = os.environ.get("R2_GATEWAY_KEY", "")   # your feed API key (JSON only)
+HEADERS = {"X-API-Key": GATEWAY_KEY} if GATEWAY_KEY else {}
 
 DB = "cars.db"
 
 
 def resolve_url():
-    """Follow the latest pointer -> the actual export URL."""
-    meta = requests.get(LATEST_URL, timeout=30).json()
-    return meta["url"] if isinstance(meta, dict) else LATEST_URL
+    """Follow the latest pointer -> the actual export URL (both keyed)."""
+    meta = requests.get(LATEST_URL, timeout=30, headers=HEADERS).json()
+    files = meta.get("files") or {}
+    # Prefer DEST; fall back to any available destination.
+    return files.get(DEST) or next(iter(files.values()))
 
 
 def main():
     url = resolve_url()
-    cars = requests.get(url, timeout=60).json()
+    cars = requests.get(url, timeout=60, headers=HEADERS).json()
     con = sqlite3.connect(DB)
     con.execute("""CREATE TABLE IF NOT EXISTS cars (
         car_id TEXT PRIMARY KEY, vin TEXT, title TEXT, year INTEGER,

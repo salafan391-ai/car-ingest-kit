@@ -8,6 +8,7 @@ const app = express();
 app.use(express.json({ limit: "2mb" }));
 
 const TOKEN = process.env.INGEST_TOKEN || "";
+const GATEWAY_KEY = process.env.R2_GATEWAY_KEY || "";   // your feed API key (JSON only)
 
 function tokenOk(got) {
   const a = Buffer.from(got || ""), b = Buffer.from(TOKEN);
@@ -24,7 +25,9 @@ app.post("/ingest/r2/", async (req, res) => {
   res.json({ ok: true, status: "started", r2_url: r2Url });
 
   try {
-    const cars = await (await fetch(r2Url)).json();     // Node 18+ has global fetch
+    // The feed is private — send the API key. (Harmless on public URLs.)
+    const headers = GATEWAY_KEY ? { "X-API-Key": GATEWAY_KEY } : {};
+    const cars = await (await fetch(r2Url, { headers })).json();  // Node 18+ has global fetch
     for (const car of cars) await upsertCar(car);
     console.log(`[ingest] upserted ${cars.length} cars from ${r2Url}`);
   } catch (e) {
