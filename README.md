@@ -145,5 +145,6 @@ Also present (optional): `color`, `doors`, `seats`, `power`, `cc`, `options`,
 - `receiver_php.php`   — plain PHP webhook receiver (no framework)
 - `receiver_python.py` — Flask webhook receiver
 - `poller.py`          — Pattern B (poll a URL → upsert into SQLite)
+- `laravel/`           — drop-in Laravel receiver (controller + migration + poll command); see `laravel/README.md`
 
-All four read the feed API key from `R2_GATEWAY_KEY` and send it as `X-API-Key`.
+All four samples read the feed API key from `R2_GATEWAY_KEY` and send it as `X-API-Key`.
